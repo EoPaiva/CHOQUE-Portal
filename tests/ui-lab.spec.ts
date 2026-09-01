@@ -19,7 +19,7 @@ test('rotas do prompt carregam superfícies distintas', async ({ page }) => {
       ? page.locator('.reference-toolbar strong').filter({ hasText: heading }).first()
       : page.getByRole('heading', { name: heading }).first()
     await expect(headingLocator).toBeVisible()
-    await expect(page).toHaveTitle(/CHOQUE UI Lab/)
+    await expect(page).toHaveTitle(/CHOQUE (UI Lab|Portal)/)
   }
 })
 

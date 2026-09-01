@@ -5,6 +5,7 @@ cópia funcional da UXLAB, com fixtures locais, transições, estados e confirma
 simulados em React. O site atual e o bot em produção permanecem independentes.
 
 Leia [MIGRATION-SAFETY.md](MIGRATION-SAFETY.md) antes de qualquer integração.
+O roteiro por fases está em [INTEGRATION-ROADMAP.md](INTEGRATION-ROADMAP.md).
 
 ## Executar
 

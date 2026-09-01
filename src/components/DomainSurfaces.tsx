@@ -7,6 +7,7 @@ import {
   ShieldAlert, SlidersHorizontal, Timer, Trash2, UserRound, Users, X, Zap,
 } from 'lucide-react'
 import type { FunctionEntry } from '../data/functionMap'
+import { portalAdapter } from '../adapters'
 import { MockWorkspace } from './MockWorkspace'
 
 type Props = { item: FunctionEntry; notify?: (message: string) => void }
@@ -204,7 +205,7 @@ function MiniBars({ values, tone = 'good' as Tone }: { values: number[]; tone?: 
 function ProgressBar({ value, tone = 'good' as Tone }: { value: number; tone?: Tone }) { return <div className="domain-progress"><i className={toneClass(tone)} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} /><span>{value}%</span></div> }
 
 function DomainIntro({ item, children }: { item: FunctionEntry; children: ReactNode }) {
-  return <div className="domain-surface"><div className="domain-source-line"><span><GitBranch size={12} /> ADAPTER MOCK LOCAL</span><span>{item.sourceModules.length} fontes do sistema mapeadas</span><span className="domain-source-status"><i /> pronto para conectar à API</span></div>{children}</div>
+  return <div className="domain-surface"><div className="domain-source-line"><span><GitBranch size={12} /> ADAPTER {portalAdapter.mode.toUpperCase()} LOCAL</span><span>{item.sourceModules.length} fontes do sistema mapeadas</span><span className="domain-source-status"><i /> somente leitura · sem chamadas externas</span></div>{children}</div>
 }
 
 function OperationsSurface({ item, notify }: Props) {
