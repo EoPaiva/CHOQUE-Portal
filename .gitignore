@@ -8,3 +8,5 @@ test-results/
 premium-audit*.json
 screenshots/renders/
 screenshots/diffs/
+.vercel
+.env*
