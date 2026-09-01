@@ -1,0 +1,10 @@
+node_modules/
+dist/
+test-results/
+.playwright-mcp/
+.serena/
+*.tsbuildinfo
+*.png
+premium-audit*.json
+screenshots/renders/
+screenshots/diffs/

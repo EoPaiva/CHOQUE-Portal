@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 112" role="img" aria-labelledby="title desc">
+  <title id="title">Brasão CHOQUE</title>
+  <desc id="desc">Brasão geométrico monocromático da CHOQUE</desc>
+  <path d="M48 3 87 14v35c0 27-15 47-39 59C24 96 9 76 9 49V14L48 3Z" fill="#070c0f" stroke="#dfe6df" stroke-width="3"/>
+  <path d="M48 15 75 23v26c0 19-10 34-27 44-17-10-27-25-27-44V23l27-8Z" fill="none" stroke="#66736e" stroke-width="2"/>
+  <path d="m28 66 14-14 8 8 18-24" fill="none" stroke="#79c957" stroke-width="5" stroke-linecap="square" stroke-linejoin="miter"/>
+  <path d="M48 24v21M37 35h22" stroke="#dfe6df" stroke-width="3" opacity=".85"/>
+</svg>
