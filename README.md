@@ -20,15 +20,18 @@ npm run test:e2e
 
 - `/` — mapa navegável das 46 capacidades descobertas no checkout real;
 - `/landing` — landing visual e navegação pública;
-- `/recrutamento`, `/avaliacao`, `/recrutamento/enviado` — jornada completa de candidatura;
+- `/recrutamento`, `/avaliacao`, `/recrutamento/enviado`, `/minhas-candidaturas` — jornada completa, acompanhamento e retirada local da candidatura;
 - `/admin`, `/admin/analytics` — analytics com período, comparação, gráfico, donut e drill-down;
 - `/admin/system-map` — grafo de serviços, telemetria, filtros e auto-rotate;
+- `/admin/integration` — explorador do contrato de API, cobertura por superfície e guardrails;
 - `/lab/:slug` — superfície especializada para cada capacidade mapeada.
 
 Cada módulo possui assinatura própria. Operação usa roster, mapa, timeline e
 calendário; efetivo usa diretório, perfil, matriz, ladder e catálogo; administração
 usa kanban, drawers, disciplina e ledger; inteligência usa gráficos e timelines;
 sistema usa formulários, postura de segurança, jobs, integridade e recuperação.
+As superfícies administrativas, públicas e de domínio são carregadas por rota,
+mantendo o bundle inicial menor sem alterar a navegação.
 
 ## Fronteira mock → real
 
@@ -37,6 +40,10 @@ consomem apenas fixtures locais e callbacks de notificação; não há OAuth, Di
 API, banco, fila, pagamentos ou persistência. Para migrar ao site principal, a
 camada de dados pode ser substituída por adapters sem alterar os contratos visuais
 e de navegação.
+
+O inventário de rotas e permissões está em [API-CONTRACT-MAP.md](API-CONTRACT-MAP.md).
+O cliente `fetchStagingJson` é somente leitura e permanece inativo por padrão;
+produção é bloqueada pelo runtime desta cópia isolada.
 
 ## Revisão visual
 

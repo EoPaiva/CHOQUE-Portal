@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Activity, AlertTriangle, ArrowRight, BarChart3, Bell, BookOpen, Bot, Check, ChevronRight,
   ChevronLeft, CircleCheck, CircleDot, Clock3, FileClock, FileText, Gauge, GitBranch, Grid3X3,
@@ -7,9 +7,13 @@ import {
   Settings, Shield, ShieldCheck, SquareDashed, Tags, Ticket, UserRound, Users, X,
 } from 'lucide-react'
 import { areas, functionMap, getFunction, type FunctionArea, type FunctionEntry } from './data/functionMap'
-import { AdminOverview, SystemMap } from './components/AdminSurfaces'
-import { DomainSurface } from './components/DomainSurfaces'
-import { PublicSectionSurface, type PublicSection } from './components/PublicSections'
+import type { PublicSection } from './components/PublicSections'
+
+const AdminOverview = lazy(() => import('./components/AdminSurfaces').then((module) => ({ default: module.AdminOverview })))
+const SystemMap = lazy(() => import('./components/AdminSurfaces').then((module) => ({ default: module.SystemMap })))
+const DomainSurface = lazy(() => import('./components/DomainSurfaces').then((module) => ({ default: module.DomainSurface })))
+const IntegrationSurface = lazy(() => import('./components/IntegrationSurface').then((module) => ({ default: module.IntegrationSurface })))
+const PublicSectionSurface = lazy(() => import('./components/PublicSections').then((module) => ({ default: module.PublicSectionSurface })))
 
 const iconBySlug: Record<string, typeof Activity> = {
   landing: Home, recruitment: UserRound, evaluation: FileText, application: Check, access: LockKeyhole,
@@ -60,6 +64,7 @@ function LabShell() {
             return <Link key={item.slug} onClick={closeOnMobile} className={`nav-link ${location.pathname === route ? 'active' : ''}`} to={route} title={item.title}><Icon size={15} />{sidebarOpen && item.title}</Link>
           })}
         </div>)}
+        <Link onClick={closeOnMobile} className={`nav-link nav-link--utility ${location.pathname === '/admin/integration' ? 'active' : ''}`} to="/admin/integration" title="Contrato de integração"><Network size={15} />{sidebarOpen && 'Contrato de integração'}</Link>
       </div>
       <button type="button" className="collapse-button" onClick={() => setSidebarOpen((value) => !value)} aria-label={sidebarOpen ? 'Recolher menu' : 'Expandir menu'}><PanelLeft size={16} />{sidebarOpen && 'Recolher menu'}</button>
     </aside>
@@ -84,13 +89,13 @@ function RoutesOutlet({ notify }: { notify: (message: string) => void }) {
       '/': 'Mapa do produto', '/landing': 'Landing pública', '/sobre': 'Sobre a CHOQUE',
       '/requisitos': 'Requisitos de ingresso', '/processo': 'Processo de recrutamento',
       '/contato': 'Contato', '/login': 'Acesso à central', '/recrutamento': 'Processo de recrutamento',
-      '/avaliacao': 'Avaliação', '/recrutamento/avaliacao': 'Avaliação', '/recrutamento/enviado': 'Candidatura enviada',
-      '/admin': 'Admin · Visão geral', '/admin/analytics': 'Admin · Analytics', '/admin/system-map': 'Admin · System Map', '/system-map': 'System Map',
+      '/avaliacao': 'Avaliação', '/recrutamento/avaliacao': 'Avaliação', '/recrutamento/enviado': 'Candidatura enviada', '/minhas-candidaturas': 'Minhas candidaturas',
+      '/admin': 'Admin · Visão geral', '/admin/analytics': 'Admin · Analytics', '/admin/system-map': 'Admin · System Map', '/admin/integration': 'Contrato de integração', '/system-map': 'System Map',
     }
     const module = location.pathname.startsWith('/lab/') ? getFunction(location.pathname.slice(5)) : undefined
     document.title = `${module?.title ?? labels[location.pathname] ?? 'Página não encontrada'} · CHOQUE UI Lab`
   }, [location.pathname])
-  return <Routes>
+  return <Suspense fallback={<RouteLoading />}><Routes>
     <Route path="/" element={<LabHome />} />
     <Route path="/lab/:slug" element={<MappedModule notify={notify} />} />
     <Route path="/landing" element={<LandingReference notify={notify} />} />
@@ -103,12 +108,18 @@ function RoutesOutlet({ notify }: { notify: (message: string) => void }) {
     <Route path="/recrutamento/avaliacao" element={<EvaluationReference notify={notify} />} />
     <Route path="/avaliacao" element={<EvaluationReference notify={notify} />} />
     <Route path="/recrutamento/enviado" element={<ApplicationReference notify={notify} />} />
+    <Route path="/minhas-candidaturas" element={<MyApplicationsReference notify={notify} />} />
     <Route path="/admin" element={<AdminOverview notify={notify} />} />
-    <Route path="/admin/analytics" element={<AdminOverview notify={notify} />} />
+    <Route path="/admin/analytics" element={<AdminOverview notify={notify} variant="analytics" />} />
     <Route path="/admin/system-map" element={<SystemMap notify={notify} />} />
+    <Route path="/admin/integration" element={<IntegrationSurface notify={notify} />} />
     <Route path="/system-map" element={<SystemMap notify={notify} />} />
     <Route path="*" element={<NotFound />} />
-  </Routes>
+  </Routes></Suspense>
+}
+
+function RouteLoading() {
+  return <section className="route-loading" role="status" aria-live="polite"><span className="route-loading-mark" aria-hidden="true" /><div><span className="eyebrow">CARREGANDO SUPERFÍCIE</span><strong>Preparando o módulo local</strong><small>Nenhuma chamada externa é feita durante esta transição.</small></div></section>
 }
 
 function NotFound() {
@@ -120,7 +131,7 @@ function LabHome() {
   const grouped = area === 'Todas' ? areas : [area]
   return <div className="page-stack">
     <section className="hero-panel">
-      <div><span className="eyebrow">CHOQUE UI LAB · MAPA FUNCIONAL</span><h1>O sistema inteiro,<br /><em>simulado com intenção.</em></h1><p>Uma superfície de teste para explorar cada capacidade existente no bot CHOQUE — do recrutamento ao controle operacional, da disciplina à sincronização Discord.</p><div className="hero-actions"><Link className="button button--primary" to="/landing">Abrir referências <ArrowRight size={15} /></Link><span className="quiet-note"><span className="status-dot" /> Sem conexões externas</span></div></div>
+      <div><span className="eyebrow">CHOQUE UI LAB · MAPA FUNCIONAL</span><h1>O sistema inteiro,<br /><em>simulado com intenção.</em></h1><p>Uma superfície de teste para explorar cada capacidade existente no bot CHOQUE — do recrutamento ao controle operacional, da disciplina à sincronização Discord.</p><div className="hero-actions"><Link className="button button--primary" to="/landing">Abrir referências <ArrowRight size={15} /></Link><Link className="button button--ghost" to="/admin/integration">Ver contrato API <Network size={15} /></Link><span className="quiet-note"><span className="status-dot" /> Sem conexões externas</span></div></div>
       <div className="hero-scan"><span>CAPACIDADES MAPEADAS</span><strong>{functionMap.length.toString().padStart(2, '0')}</strong><small>superfícies de produto</small><div className="scan-lines" /></div>
     </section>
     <section className="lab-toolkit"><div><span className="eyebrow">KIT DE REVISÃO</span><h2>Ferramentas de comparação</h2><p>Use os atalhos nas telas de referência para revisar composição sem tocar em dados externos.</p></div><div className="toolkit-grid"><div><Keyboard size={16} /><strong>Reference Mode</strong><small><kbd>R</kbd> liga/desliga · 25/50/75/100%</small></div><div><Grid3X3 size={16} /><strong>Grid e outlines</strong><small><kbd>G</kbd> grid · <kbd>O</kbd> contornos · <kbd>P</kbd> espaçamento</small></div><div><SquareDashed size={16} /><strong>Estados de interface</strong><small>loading, vazio, erro e acesso restrito em cada módulo</small></div></div></section>
@@ -140,6 +151,10 @@ function MappedModule({ notify, fixedSlug }: { notify?: (message: string) => voi
   const slug = fixedSlug ?? params.slug ?? ''
   const item = getFunction(slug)
   if (!item) return <NotFound />
+  if (!fixedSlug) {
+    const canonicalRoute = routeForSlug(slug)
+    if (canonicalRoute !== `/lab/${slug}`) return <Navigate to={canonicalRoute} replace />
+  }
   const Icon = iconBySlug[item.slug] ?? CircleDot
   return <div className="page-stack"><div className="breadcrumb"><Link to="/">UI LAB</Link><ChevronRight size={13} />{item.area}<ChevronRight size={13} />{item.title}</div><section className="module-header"><div className="module-title"><span className="module-icon module-icon--large"><Icon size={24} /></span><div><span className="eyebrow">{item.area.toUpperCase()} · CAPACIDADE MAPEADA</span><h1>{item.title}</h1><p>{item.description}</p></div></div><span className="mock-pill"><span className="status-dot" /> {item.status}</span></section><DomainSurface item={item} notify={notify} /></div>
 }
@@ -311,7 +326,23 @@ function EvaluationReference({ notify }: { notify?: (message: string) => void })
 function ApplicationReference({ notify }: { notify?: (message: string) => void }) {
   const [activeStage, setActiveStage] = useState(1)
   const stages = ['Candidatura recebida', 'Em análise', 'Entrevista', 'Resultado final']
-  return <ReferenceFrame title="Candidatura enviada" note="Imagem 3 · estado de sucesso" notify={notify}><div className="application-reference"><div className="application-top"><Brand /><h1>CANDIDATURA ENVIADA</h1></div><div className="application-grid"><section className="success-panel"><div className="success-shield" aria-hidden="true"><CircleCheck size={74} /></div><h2>Sua candidatura foi enviada com sucesso!</h2><label>ID Candidato</label><strong className="candidate-id">CHQ-2026-00142</strong><span className="date-label">Data e hora</span><p>25/05/2026 <b>•</b> 21:47</p></section><aside className="timeline-panel"><h2>PRÓXIMAS ETAPAS</h2>{stages.map((label, index) => <button type="button" className={`timeline-item ${index < activeStage + 1 ? 'done' : ''} ${index === activeStage ? 'current' : ''}`} key={label} onClick={() => { setActiveStage(index); notify?.(`${label}: detalhe do estágio aberto no mock`) }}><span aria-hidden="true">{index < activeStage + 1 ? '✓' : '○'}</span><div><strong>{label}</strong>{index === activeStage && <small>{index === 1 ? 'Aguarde a análise da equipe responsável.' : 'Etapa selecionada para visualização.'}</small>}</div></button>)}</aside></div><div className="application-actions"><Link className="button button--ghost" to="/lab/application">IR PARA MINHAS CANDIDATURAS</Link><Link className="button button--ghost" to="/">VOLTAR AO INÍCIO</Link></div></div></ReferenceFrame>
+  return <ReferenceFrame title="Candidatura enviada" note="Imagem 3 · estado de sucesso" notify={notify}><div className="application-reference"><div className="application-top"><Brand /><h1>CANDIDATURA ENVIADA</h1></div><div className="application-grid"><section className="success-panel"><div className="success-shield" aria-hidden="true"><CircleCheck size={74} /></div><h2>Sua candidatura foi enviada com sucesso!</h2><label>ID Candidato</label><strong className="candidate-id">CHQ-2026-00142</strong><span className="date-label">Data e hora</span><p>25/05/2026 <b>•</b> 21:47</p></section><aside className="timeline-panel"><h2>PRÓXIMAS ETAPAS</h2>{stages.map((label, index) => <button type="button" className={`timeline-item ${index < activeStage + 1 ? 'done' : ''} ${index === activeStage ? 'current' : ''}`} key={label} onClick={() => { setActiveStage(index); notify?.(`${label}: detalhe do estágio aberto no mock`) }}><span aria-hidden="true">{index < activeStage + 1 ? '✓' : '○'}</span><div><strong>{label}</strong>{index === activeStage && <small>{index === 1 ? 'Aguarde a análise da equipe responsável.' : 'Etapa selecionada para visualização.'}</small>}</div></button>)}</aside></div><div className="application-actions"><Link className="button button--ghost" to="/minhas-candidaturas">IR PARA MINHAS CANDIDATURAS</Link><Link className="button button--ghost" to="/landing">VOLTAR AO INÍCIO</Link></div></div></ReferenceFrame>
+}
+
+function MyApplicationsReference({ notify }: { notify?: (message: string) => void }) {
+  const [withdrawn, setWithdrawn] = useState(false)
+  const [confirmWithdrawal, setConfirmWithdrawal] = useState(false)
+  const withdraw = () => {
+    if (!confirmWithdrawal) { setConfirmWithdrawal(true); notify?.('Confirme novamente para retirar a candidatura local'); return }
+    setWithdrawn(true)
+    setConfirmWithdrawal(false)
+    notify?.('Candidatura retirada apenas nesta simulação')
+  }
+  return <ReferenceFrame title="Minhas candidaturas" note="Acompanhamento e ações do candidato" notify={notify}><div className="candidate-center"><header className="candidate-center-header"><Brand /><div><span className="eyebrow green-text">PORTAL DO CANDIDATO</span><h1>MINHAS CANDIDATURAS</h1><p>Acompanhe a análise e gerencie ações disponíveis nesta sessão simulada.</p></div><Link className="outline-button" to="/landing">VOLTAR AO PORTAL</Link></header><div className="candidate-center-grid"><aside className="candidate-application-list" aria-label="Lista de candidaturas"><span className="eyebrow">REGISTROS</span><button type="button" className="selected" aria-current="true" onClick={() => notify?.('Candidatura CHQ-2026-00142 selecionada')}><span><strong>CHQ-2026-00142</strong><small>Recrutamento geral · 25/05/2026</small></span><span className={`candidate-state ${withdrawn ? 'candidate-state--muted' : ''}`}>{withdrawn ? 'Retirada' : 'Em análise'}</span></button><div className="candidate-list-empty"><FileClock size={17} /><span><strong>Nenhum outro processo</strong><small>Novas inscrições aparecerão aqui.</small></span></div></aside><section className="candidate-application-detail"><div className="candidate-detail-heading"><div><span className="eyebrow">CANDIDATURA SELECIONADA</span><h2>CHQ-2026-00142</h2></div><span className={`candidate-state ${withdrawn ? 'candidate-state--muted' : ''}`}>{withdrawn ? 'Retirada' : 'Em análise'}</span></div>{withdrawn ? <div className="candidate-withdrawn" role="status"><CircleCheck size={24} /><div><strong>Retirada registrada no mock</strong><p>Nenhum dado real foi alterado. Você pode voltar ao portal público ou iniciar uma nova simulação.</p></div></div> : <><div className="candidate-detail-facts"><span>Campanha<strong>Recrutamento geral</strong></span><span>Enviada em<strong>25/05/2026 · 21:47</strong></span><span>Próxima etapa<strong>Análise da equipe</strong></span></div><div className="candidate-progress" aria-label="Progresso da candidatura"><span className="done"><i><Check size={12} /></i><strong>Recebida</strong><small>Concluída</small></span><span className="current"><i>2</i><strong>Em análise</strong><small>Etapa atual</small></span><span><i>3</i><strong>Entrevista</strong><small>Aguardando</small></span><span><i>4</i><strong>Resultado</strong><small>Aguardando</small></span></div>{confirmWithdrawal && <div className="candidate-warning" role="alert"><AlertTriangle size={17} /><div><strong>Confirmar retirada?</strong><p>Esta ação encerra apenas o registro local desta demonstração.</p></div></div>}<div className="candidate-detail-actions"><ActionButtonLike onClick={() => { setConfirmWithdrawal(false); notify?.('Status atualizado no estado local') }}>ATUALIZAR STATUS</ActionButtonLike>{confirmWithdrawal && <button type="button" className="button button--ghost" onClick={() => setConfirmWithdrawal(false)}>CANCELAR</button>}<button type="button" className="button button--danger" onClick={withdraw}>{confirmWithdrawal ? 'CONFIRMAR RETIRADA' : 'RETIRAR CANDIDATURA'}</button></div></>}</section></div></div></ReferenceFrame>
+}
+
+function ActionButtonLike({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return <button type="button" className="button button--ghost" onClick={onClick}>{children}</button>
 }
 
 export default App

@@ -15,7 +15,11 @@ migração, `CHOQUE-BGR` continua sendo a operação oficial.
 
 ### 1. Contrato de API
 
-- Documentar request/response por domínio.
+- [x] Inventariar rotas, domínios, permissões e tipo de operação em
+  `src/adapters/apiContract.ts`.
+- [x] Registrar superfícies compostas e pontes ainda pendentes em
+  `surfaceLinks`.
+- [ ] Documentar request/response por domínio a partir dos modelos Pydantic.
 - Definir autenticação, escopos, paginação, erros e idempotência.
 - Criar testes de contrato contra staging, nunca contra produção.
 - Não alterar schema do banco nesta fase.

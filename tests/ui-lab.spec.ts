@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { functionMap } from '../src/data/functionMap'
 
 async function settle(page: import('@playwright/test').Page) {
   await page.addStyleTag({ content: '* { animation: none !important; transition: none !important; }' })
@@ -9,8 +10,9 @@ test('rotas do prompt carregam superfícies distintas', async ({ page }) => {
   const routes: Array<[string, RegExp]> = [
     ['/landing', /Landing Page/i], ['/recrutamento', /Processo de recrutamento/i],
     ['/avaliacao', /Avaliação/i], ['/recrutamento/enviado', /Candidatura enviada/i],
-    ['/admin', /Visão geral/i], ['/admin/analytics', /Visão geral/i],
+    ['/admin', /Visão geral/i], ['/admin/analytics', /Analytics e relatórios/i],
     ['/admin/system-map', /System Map/i], ['/system-map', /System Map/i],
+    ['/admin/integration', /Ponte segura para o site principal/i],
   ]
   for (const [route, heading] of routes) {
     await page.goto(route)
@@ -19,7 +21,15 @@ test('rotas do prompt carregam superfícies distintas', async ({ page }) => {
       ? page.locator('.reference-toolbar strong').filter({ hasText: heading }).first()
       : page.getByRole('heading', { name: heading }).first()
     await expect(headingLocator).toBeVisible()
+    if (route === '/admin/analytics') await expect(page.getByRole('tab', { name: 'Atividade' })).toHaveAttribute('aria-selected', 'true')
     await expect(page).toHaveTitle(/CHOQUE (UI Lab|Portal)/)
+  }
+})
+
+test('atalhos legados /lab preservam a rota canônica da superfície', async ({ page }) => {
+  for (const [legacy, canonical] of [['/lab/dashboard', '/admin'], ['/lab/analytics-reports', '/admin/analytics'], ['/lab/system-status', '/admin/system-map'], ['/lab/recruitment', '/recrutamento']] as const) {
+    await page.goto(legacy)
+    await expect(page).toHaveURL(new RegExp(`${canonical.replace('/', '\\/')}$`))
   }
 })
 
@@ -48,6 +58,20 @@ test('recrutamento possui validação, rascunho e avanço de etapas', async ({ p
   await page.getByRole('button', { name: 'PRÓXIMA ETAPA' }).click()
   await expect(page.getByRole('heading', { name: 'REQUISITOS' })).toBeVisible()
   await expect(page.locator('.requirement-row')).toHaveCount(3)
+})
+
+test('central do candidato acompanha e confirma retirada local', async ({ page }) => {
+  await page.goto('/recrutamento/enviado')
+  await page.getByRole('link', { name: 'IR PARA MINHAS CANDIDATURAS' }).click()
+  await expect(page).toHaveURL(/\/minhas-candidaturas$/)
+  await expect(page.getByRole('heading', { name: 'MINHAS CANDIDATURAS' })).toBeVisible()
+  await page.getByRole('button', { name: 'ATUALIZAR STATUS' }).click()
+  await expect(page.getByRole('status')).toContainText('Status atualizado')
+  await page.getByRole('button', { name: 'RETIRAR CANDIDATURA' }).click()
+  await expect(page.getByRole('alert')).toContainText('Confirmar retirada')
+  await page.getByRole('button', { name: 'CONFIRMAR RETIRADA' }).click()
+  await expect(page.locator('.candidate-application-detail')).toContainText('Retirada registrada no mock')
+  await expect(page.locator('.candidate-application-list')).toContainText('Retirada')
 })
 
 test('avaliação altera questão, progresso e encerra a sessão', async ({ page }) => {
@@ -181,6 +205,172 @@ test('analytics e system map têm drill-down interativo', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 
+test('campanha valida e salva alterações locais antes de publicar', async ({ page }) => {
+  await page.goto('/lab/recruitment-campaign')
+  await page.getByRole('button', { name: 'Pausar campanha' }).click()
+  await page.getByLabel('Vagas estimadas').fill('64')
+  await expect(page.getByText('Alterações pendentes')).toBeVisible()
+  await page.getByRole('button', { name: 'Abrir campanha' }).click()
+  await expect(page.getByRole('heading', { name: 'Campanha pausada' })).toBeVisible()
+  await expect(page.getByRole('status')).toContainText(/Salve as configurações pendentes/i)
+  await page.getByRole('button', { name: 'Salvar configurações' }).click()
+  await expect(page.getByRole('button', { name: 'Salvando' })).toBeVisible()
+  await expect(page.getByText('Validado')).toBeVisible()
+  await expect(page.getByRole('status')).toContainText(/Configuração da campanha salva/i)
+  await expect(page.getByLabel('Vagas estimadas')).toHaveValue('64')
+  await page.getByRole('button', { name: 'Abrir campanha' }).click()
+  await expect(page.getByRole('heading', { name: 'Campanha aberta' })).toBeVisible()
+})
+
+test('construtor de recrutamento cria pergunta e abre prévia navegável', async ({ page }) => {
+  await page.goto('/lab/recruitment-form')
+  await expect(page.locator('.question-builder-row')).toHaveCount(4)
+  await page.getByRole('button', { name: 'Nova pergunta' }).click()
+  await expect(page.locator('.question-builder-row')).toHaveCount(5)
+  await expect(page.getByRole('dialog')).toContainText('Nova pergunta 5')
+  await page.getByRole('button', { name: 'Fechar', exact: true }).click()
+  await page.getByRole('button', { name: 'Prévia', exact: true }).click()
+  await expect(page.getByRole('dialog')).toContainText(/PRÉVIA NAVEGÁVEL/i)
+  await page.getByRole('button', { name: 'Iniciar prévia' }).click()
+  await expect(page.getByRole('status')).toContainText(/Fluxo de prévia iniciado/i)
+})
+
+test('operação abre contexto de patrulha, formação e efetivo', async ({ page }) => {
+  await page.goto('/lab/patrols')
+  await page.locator('.patrol-card').first().click()
+  await expect(page.getByRole('dialog')).toContainText('PTR-2405')
+  await page.getByRole('button', { name: 'Fechar', exact: true }).click()
+  await page.getByRole('button', { name: 'Ver fila completa' }).click()
+  await expect(page.getByRole('tab', { name: 'Fila de equipes' })).toHaveAttribute('aria-selected', 'true')
+
+  await page.goto('/lab/readiness')
+  await page.locator('.formation-row').first().click()
+  await expect(page.getByRole('dialog')).toContainText('Formação ALFA')
+  await page.getByRole('button', { name: 'Cancelar' }).click()
+  await page.locator('.roster-row').first().click()
+  await expect(page.getByRole('dialog')).toContainText('João Silva')
+})
+
+test('operação persiste entrada na fila, reserva e disponibilidade local', async ({ page }) => {
+  await page.goto('/lab/patrols')
+  await page.getByRole('button', { name: 'Entrar na fila' }).click()
+  await expect(page.getByText('Você está na fila operacional')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sair da fila' })).toBeVisible()
+  const queuedBefore = await page.locator('.queue-panel .patrol-card').count()
+  await page.getByRole('button', { name: 'Reservar próxima equipe' }).click()
+  await expect(page.getByText('Patrulha Alfa reservada')).toBeVisible()
+  await expect(page.locator('.queue-panel .patrol-card')).toHaveCount(queuedBefore - 1)
+  await expect(page.locator('.domain-metric').filter({ hasText: 'Na fila' })).toContainText('13')
+
+  await page.goto('/lab/readiness')
+  await page.getByRole('button', { name: 'Definir disponibilidade' }).click()
+  const drawer = page.getByRole('dialog')
+  await expect(drawer).toContainText('João Silva')
+  await drawer.getByRole('button', { name: 'Atualizar disponibilidade' }).click()
+  await drawer.getByRole('button', { name: 'Fechar', exact: true }).click()
+  await expect(page.locator('.roster-row').first()).toContainText('Disponível')
+})
+
+test('recrutamento persiste edições, separa abas e confirma remoção', async ({ page }) => {
+  await page.goto('/lab/recruitment-form')
+  await page.locator('.question-builder-row').first().click()
+  const editor = page.getByRole('dialog')
+  await editor.getByLabel('Título').fill('Postura revisada em abordagem')
+  await editor.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(page.locator('.question-builder-row').first()).toContainText('Postura revisada em abordagem')
+  await page.getByRole('tab', { name: 'Perguntas' }).click()
+  await expect(page.locator('[data-surface="form-library"]')).toBeVisible()
+  await page.getByLabel('Buscar pergunta por título').fill('revisada')
+  await expect(page.locator('[data-surface="form-library"] .question-builder-row')).toHaveCount(1)
+  await page.getByRole('tab', { name: 'Entrevista' }).click()
+  await page.getByLabel('Tempo reservado').selectOption('45 min')
+  await expect(page.getByText('Alterações pendentes')).toBeVisible()
+  await page.getByRole('button', { name: 'Salvar roteiro' }).click()
+  await expect(page.locator('[data-surface="form-interview"]')).toContainText('Pronto')
+  await page.getByRole('tab', { name: 'Prévia' }).click()
+  await expect(page.locator('[data-surface="form-preview"]')).toContainText('Postura revisada em abordagem')
+
+  await page.goto('/lab/recruitment-blocks')
+  await page.getByRole('tab', { name: 'Histórico' }).click()
+  await expect(page.locator('[data-surface="blocks-history"]')).toBeVisible()
+  await page.getByRole('tab', { name: 'Regras' }).click()
+  await expect(page.locator('[data-surface="blocks-rules"]')).toBeVisible()
+  await page.getByLabel('Período de carência').check()
+  await page.getByRole('button', { name: 'Salvar regras' }).click()
+  await page.getByRole('tab', { name: 'Bloqueios ativos' }).click()
+  await page.locator('.blocks-list > button').first().click()
+  const blockDrawer = page.getByRole('dialog')
+  await blockDrawer.getByRole('button', { name: 'Remover bloqueio' }).click()
+  await expect(blockDrawer.getByRole('button', { name: 'Confirmar remoção' })).toBeVisible()
+  await blockDrawer.getByRole('button', { name: 'Confirmar remoção' }).click()
+  await expect(page.locator('.blocks-list > button')).toHaveCount(1)
+})
+
+test('contexto da IA exige salvamento e abre revisões especializadas', async ({ page }) => {
+  await page.goto('/lab/recruitment-ai')
+  const publish = page.getByRole('button', { name: 'Publicar contexto' })
+  await expect(publish).toBeEnabled()
+
+  await page.getByRole('tab', { name: 'Contexto' }).click()
+  await page.getByLabel('Usar Contexto de disponibilidade').check()
+  await expect(page.getByText('Alterações pendentes')).toBeVisible()
+  await expect(publish).toBeDisabled()
+  await page.getByRole('button', { name: 'Salvar contexto' }).click()
+  await expect(publish).toBeEnabled()
+
+  await page.getByRole('tab', { name: 'Qualidade' }).click()
+  await page.getByRole('button', { name: 'Revisar amostra' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Amostra de qualidade')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('abas respondem ao teclado e drawer preserva o foco', async ({ page }) => {
+  await page.goto('/lab/recruitment-form')
+  const groupsTab = page.getByRole('tab', { name: 'Grupos' })
+  await groupsTab.focus()
+  await page.keyboard.press('ArrowRight')
+  const questionsTab = page.getByRole('tab', { name: 'Perguntas' })
+  await expect(questionsTab).toBeFocused()
+  await expect(questionsTab).toHaveAttribute('aria-selected', 'true')
+
+  const firstQuestion = page.locator('[data-surface="form-library"] .question-builder-row').first()
+  await firstQuestion.click()
+  await expect(page.getByRole('button', { name: 'Fechar painel de detalhes' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(firstQuestion).toBeFocused()
+})
+
+test('relatórios recalculam período, detalham gráfico e registram download', async ({ page }) => {
+  await page.goto('/lab/reports')
+  await page.getByLabel('Periodicidade do relatório').selectOption('Diário')
+  const firstBar = page.getByRole('button', { name: /Ponto 1:/ }).first()
+  await expect(firstBar).toHaveAttribute('aria-label', 'Ponto 1: 61%')
+  await firstBar.click()
+  await expect(page.getByRole('dialog')).toContainText('61%')
+  await page.getByRole('button', { name: 'Fechar painel de detalhes' }).click()
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Baixar relatório CSV' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toMatch(/choque-relatorio-atividade-do-efetivo-diário\.csv/i)
+  await page.getByRole('tab', { name: 'Exportações' }).click()
+  await expect(page.locator('[data-surface="report-exports"]')).toContainText('Atividade do efetivo · Diário')
+  await expect(page.locator('[data-surface="report-exports"]')).toContainText('download concluído')
+})
+
+test('revisão operacional sincroniza painel e métrica superior', async ({ page }) => {
+  await page.goto('/lab/patrols')
+  await page.getByRole('tab', { name: 'Relatórios' }).click()
+  await page.getByRole('button', { name: /Revisar pendência/i }).click()
+  const drawer = page.getByRole('dialog')
+  await expect(drawer).toContainText('PTR-2404')
+  await drawer.getByRole('button', { name: 'Revisar relatório' }).click()
+  await drawer.getByRole('button', { name: 'Fechar', exact: true }).click()
+  await expect(page.locator('.domain-metric').filter({ hasText: 'Relatórios' })).toContainText('100%')
+  await expect(page.locator('[data-surface="operations"]')).toContainText('Todas as pendências revisadas')
+})
+
 test('sidebar mobile abre sem ocupar o fluxo nem criar overflow', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/')
@@ -193,11 +383,28 @@ test('sidebar mobile abre sem ocupar o fluxo nem criar overflow', async ({ page 
   expect(widths.document).toBe(widths.viewport)
 })
 
+test('todos os módulos mapeados preservam o viewport mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const canonical = new Set(['landing', 'recruitment', 'evaluation', 'application', 'access', 'dashboard', 'analytics-reports', 'system-status'])
+  for (const item of functionMap.filter((entry) => !canonical.has(entry.slug))) {
+    await page.goto(`/lab/${item.slug}`)
+    await expect(page.locator('.domain-surface'), `superfície ausente em ${item.slug}`).toBeVisible()
+    const geometry = await page.evaluate(() => ({
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+    }))
+    expect(geometry.document, `${item.slug} ultrapassou o viewport`).toBe(geometry.viewport)
+    expect(geometry.body, `${item.slug} criou overflow no body`).toBe(geometry.viewport)
+  }
+})
+
 test('superfícies principais ocupam o viewport e preservam rolagem interna no mobile', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   for (const route of [
-    '/sobre', '/requisitos', '/processo', '/contato', '/login',
+    '/sobre', '/requisitos', '/processo', '/contato', '/login', '/minhas-candidaturas',
     '/lab/patrols', '/lab/members', '/lab/training', '/lab/discipline', '/lab/security',
+    '/admin/integration',
   ]) {
     await page.goto(route)
     const geometry = await page.evaluate(() => {

@@ -11,7 +11,8 @@ continuam sendo a fonte oficial até a migração formal.
 
 ## Guardrails
 
-- Este projeto começa com fixtures locais e sem chamadas externas.
+- Este projeto começa com fixtures locais e sem chamadas externas (inclusive sem
+  dependência de fontes/CDN externas).
 - Nenhuma credencial de produção deve ser commitada ou exposta no navegador.
 - O frontend nunca acessa o banco diretamente; a integração futura será feita
   exclusivamente por adapters e APIs autorizadas.
@@ -22,6 +23,8 @@ continuam sendo a fonte oficial até a migração formal.
   após smoke tests e aprovação explícita.
 - O repositório CHOQUE-BGR e seu deploy atual não devem ser usados como destino
   de comandos deste projeto.
+- `choque-portal.vercel.app` pertence ao projeto Vercel isolado deste repositório;
+  não é o domínio oficial e não deve receber tráfego de produção automaticamente.
 
 ## Ordem de promoção
 

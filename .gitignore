@@ -10,3 +10,4 @@ screenshots/renders/
 screenshots/diffs/
 .vercel
 .env*
+!.env.example
