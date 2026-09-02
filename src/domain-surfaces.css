@@ -1,4 +1,4 @@
-/* CHOQUE UI Lab — domain and public surfaces
+/* CHOQUE Portal — domain and public surfaces
    The component is deliberately adapter-shaped: all data is local, so this
    sheet owns only geometry, states, and visual language. */
 
@@ -1101,4 +1101,76 @@
   .personnel-history .status-badge { grid-column: 3; justify-self: start; }
   .personnel-history .event-timeline-row > svg { grid-column: 4; grid-row: 1 / span 2; }
   .drawer-step-actions .domain-button { flex: 1 1 120px; }
+}
+
+/* Controlled fields used by the local course draft editor. */
+.builder-rule-list label,
+.builder-question-list label {
+  width: 100%;
+  min-height: 52px;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) minmax(160px, 1.2fr);
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line, #1b262a);
+  background: #0a1315;
+  color: #b9c4bd;
+  padding: 8px 10px;
+  text-align: left;
+}
+.builder-rule-list label:focus-within,
+.builder-question-list label:focus-within {
+  border-color: #426844;
+  background: #102017;
+}
+.builder-rule-list label > span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.builder-rule-list strong {
+  color: #ccd6d0;
+  font-size: 11px;
+}
+.builder-rule-list small {
+  color: var(--dim, #606b6b);
+  font-size: 9px;
+}
+.builder-rule-list input,
+.builder-question-list input {
+  width: 100%;
+  min-height: 34px;
+  border: 1px solid var(--line-strong, #283337);
+  background: #070e10;
+  color: var(--text, #e4e7e5);
+  padding: 7px 8px;
+  outline: 0;
+}
+.builder-rule-list input:focus,
+.builder-question-list input:focus {
+  border-color: #5c9450;
+  box-shadow: 0 0 0 2px rgba(121, 201, 87, .11);
+}
+.builder-question-list label {
+  grid-template-columns: 29px minmax(0, 1fr) auto;
+}
+.builder-question-list label > span:first-child {
+  color: var(--green, #79c957);
+  font: 600 12px Rajdhani, sans-serif;
+}
+.builder-question-list em {
+  color: var(--dim, #606b6b);
+  font-size: 9px;
+  font-style: normal;
+}
+
+@media (max-width: 700px) {
+  .builder-rule-list label,
+  .builder-question-list label {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+  .builder-rule-list input,
+  .builder-question-list input {
+    grid-column: 1 / -1;
+  }
 }

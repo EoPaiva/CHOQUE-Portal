@@ -37,9 +37,10 @@ mantendo o bundle inicial menor sem alterar a navegação.
 
 `src/data/functionMap.ts` documenta a origem de cada superfície. Componentes
 consomem apenas fixtures locais e callbacks de notificação; não há OAuth, Discord,
-API, banco, fila, pagamentos ou persistência. Para migrar ao site principal, a
-camada de dados pode ser substituída por adapters sem alterar os contratos visuais
-e de navegação.
+API, banco, fila ou pagamentos. O rascunho de recrutamento usa somente
+`sessionStorage`, limitado à aba do navegador, e as demais mutações vivem no estado
+local da interface. Para migrar ao site principal, a camada de dados pode ser
+substituída por adapters sem alterar os contratos visuais e de navegação.
 
 O inventário de rotas e permissões está em [API-CONTRACT-MAP.md](API-CONTRACT-MAP.md).
 O cliente `fetchStagingJson` é somente leitura e permanece inativo por padrão;

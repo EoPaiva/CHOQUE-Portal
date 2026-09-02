@@ -30,9 +30,52 @@ const iconBySlug: Record<string, typeof Activity> = {
   'recruitment-form': FileText, 'recruitment-ai': Bot, 'recruitment-blocks': LockKeyhole,
 }
 
+type RecruitmentForm = { name: string; birth: string; discord: string; email: string; age: boolean; availability: boolean; conduct: boolean; review: boolean }
+type RecruitmentFlow = {
+  form: RecruitmentForm
+  step: number
+  maxStep: number
+  evaluationAnswers: Record<number, string>
+  evaluationComplete: boolean
+  submitted: boolean
+}
+
+const initialEvaluationAnswers = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [index + 1, index === 11 ? 'D' : 'A']))
+const initialRecruitmentFlow: RecruitmentFlow = {
+  form: { name: '', birth: '', discord: '', email: '', age: false, availability: false, conduct: false, review: false },
+  step: 1,
+  maxStep: 1,
+  evaluationAnswers: initialEvaluationAnswers,
+  evaluationComplete: false,
+  submitted: false,
+}
+
+function loadRecruitmentFlow(): RecruitmentFlow {
+  if (typeof window === 'undefined') return initialRecruitmentFlow
+  try {
+    const raw = window.sessionStorage.getItem('choque-recruitment-draft')
+    if (!raw) return initialRecruitmentFlow
+    const saved = JSON.parse(raw) as Partial<RecruitmentFlow>
+    const maxStep = Math.min(5, Math.max(1, Number(saved.maxStep) || 1))
+    const step = Math.min(maxStep, Math.min(5, Math.max(1, Number(saved.step) || 1)))
+    return {
+      ...initialRecruitmentFlow,
+      ...saved,
+      step,
+      maxStep,
+      submitted: Boolean(saved.submitted),
+      evaluationComplete: Boolean(saved.evaluationComplete),
+      form: { ...initialRecruitmentFlow.form, ...(saved.form ?? {}) },
+      evaluationAnswers: { ...initialEvaluationAnswers, ...(saved.evaluationAnswers ?? {}) },
+    }
+  } catch {
+    return initialRecruitmentFlow
+  }
+}
+
 function routeForSlug(slug: string) {
   const routes: Record<string, string> = {
-    landing: '/landing', recruitment: '/recrutamento', evaluation: '/avaliacao', application: '/recrutamento/enviado',
+    landing: '/landing', recruitment: '/recrutamento', evaluation: '/avaliacao', application: '/minhas-candidaturas',
     access: '/login', dashboard: '/admin', 'analytics-reports': '/admin/analytics', 'system-status': '/admin/system-map',
   }
   return routes[slug] ?? `/lab/${slug}`
@@ -46,6 +89,7 @@ function LabShell() {
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth > 760)
   const [query, setQuery] = useState('')
   const [toast, setToast] = useState('')
+  const [recruitmentFlow, setRecruitmentFlow] = useState<RecruitmentFlow>(loadRecruitmentFlow)
   const location = useLocation()
   const visible = useMemo(() => query.trim() ? functionMap.filter((item) => `${item.title} ${item.description} ${item.area}`.toLowerCase().includes(query.toLowerCase())) : functionMap, [query])
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2200) }
@@ -53,9 +97,9 @@ function LabShell() {
   const closeOnMobile = () => { if (window.innerWidth <= 760) setSidebarOpen(false) }
   return <div className="lab-app">
     <aside className={`sidebar ${sidebarOpen ? '' : 'sidebar--collapsed'}`}>
-      <div className="brand"><div className="crest"><img src="/choque-crest.svg" alt="" aria-hidden="true" /></div>{sidebarOpen && <div><strong>CHOQUE</strong><small>UI LAB / MOCK CONSOLE</small></div>}</div>
+      <div className="brand"><div className="crest"><img src="/choque-crest.svg" alt="" aria-hidden="true" /></div>{sidebarOpen && <div><strong>CHOQUE</strong><small>PORTAL PREVIEW / MOCK</small></div>}</div>
       <div className="sidebar-scroll">
-        <Link onClick={closeOnMobile} className={`nav-link ${location.pathname === '/' ? 'active' : ''}`} to="/"><Home size={16} />{sidebarOpen && 'Visão do laboratório'}</Link>
+        <Link onClick={closeOnMobile} className={`nav-link ${location.pathname === '/' ? 'active' : ''}`} to="/"><Home size={16} />{sidebarOpen && 'Visão do produto'}</Link>
         {areas.map((area) => <div className="nav-group" key={area}>
           {sidebarOpen && <p className="nav-heading">{area}</p>}
           {visible.filter((item) => item.area === area).map((item) => {
@@ -75,13 +119,13 @@ function LabShell() {
         <div><span className="eyebrow">AMBIENTE ISOLADO</span><strong className="topbar-title">Centro de teste frontend</strong></div>
         <div className="topbar-actions"><label className="search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar função..." aria-label="Buscar função" />{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca"><X size={13} /></button>}</label><span className="mock-pill"><span className="status-dot" /> MOCKS LOCAIS</span><button type="button" className="icon-button" onClick={() => notify('Nenhuma notificação pendente')} aria-label="Notificações"><Bell size={17} /></button></div>
       </header>
-      <div className="content"><RoutesOutlet notify={notify} /></div>
+      <div className="content"><RoutesOutlet notify={notify} recruitmentFlow={recruitmentFlow} setRecruitmentFlow={setRecruitmentFlow} /></div>
     </main>
     {toast && <div className="toast" role="status"><Check size={15} />{toast}</div>}
   </div>
 }
 
-function RoutesOutlet({ notify }: { notify: (message: string) => void }) {
+function RoutesOutlet({ notify, recruitmentFlow, setRecruitmentFlow }: { notify: (message: string) => void; recruitmentFlow: RecruitmentFlow; setRecruitmentFlow: Dispatch<SetStateAction<RecruitmentFlow>> }) {
   // Kept separate so the shell owns global controls while pages own their local state.
   const location = useLocation()
   useEffect(() => {
@@ -93,7 +137,7 @@ function RoutesOutlet({ notify }: { notify: (message: string) => void }) {
       '/admin': 'Admin · Visão geral', '/admin/analytics': 'Admin · Analytics', '/admin/system-map': 'Admin · System Map', '/admin/integration': 'Contrato de integração', '/system-map': 'System Map',
     }
     const module = location.pathname.startsWith('/lab/') ? getFunction(location.pathname.slice(5)) : undefined
-    document.title = `${module?.title ?? labels[location.pathname] ?? 'Página não encontrada'} · CHOQUE UI Lab`
+    document.title = `${module?.title ?? labels[location.pathname] ?? 'Página não encontrada'} · CHOQUE Portal`
   }, [location.pathname])
   return <Suspense fallback={<RouteLoading />}><Routes>
     <Route path="/" element={<LabHome />} />
@@ -104,9 +148,9 @@ function RoutesOutlet({ notify }: { notify: (message: string) => void }) {
     <Route path="/processo" element={<LandingSubpage section="processo" notify={notify} />} />
     <Route path="/contato" element={<LandingSubpage section="contato" notify={notify} />} />
     <Route path="/login" element={<MappedModule notify={notify} fixedSlug="access" />} />
-    <Route path="/recrutamento" element={<RecruitmentReference notify={notify} />} />
-    <Route path="/recrutamento/avaliacao" element={<EvaluationReference notify={notify} />} />
-    <Route path="/avaliacao" element={<EvaluationReference notify={notify} />} />
+    <Route path="/recrutamento" element={<RecruitmentReference notify={notify} flow={recruitmentFlow} setFlow={setRecruitmentFlow} />} />
+    <Route path="/recrutamento/avaliacao" element={<EvaluationReference notify={notify} flow={recruitmentFlow} setFlow={setRecruitmentFlow} returnToRecruitment />} />
+    <Route path="/avaliacao" element={<EvaluationReference notify={notify} flow={recruitmentFlow} setFlow={setRecruitmentFlow} />} />
     <Route path="/recrutamento/enviado" element={<ApplicationReference notify={notify} />} />
     <Route path="/minhas-candidaturas" element={<MyApplicationsReference notify={notify} />} />
     <Route path="/admin" element={<AdminOverview notify={notify} />} />
@@ -123,7 +167,7 @@ function RouteLoading() {
 }
 
 function NotFound() {
-  return <section className="not-found"><span className="eyebrow green-text">404 · SUPERFÍCIE NÃO MAPEADA</span><h1>Este caminho ainda não pertence ao laboratório.</h1><p>Volte ao mapa funcional para escolher uma capacidade simulada.</p><Link className="button button--primary" to="/"><Home size={15} /> Voltar ao mapa</Link></section>
+  return <section className="not-found"><span className="eyebrow green-text">404 · SUPERFÍCIE NÃO MAPEADA</span><h1>Este caminho ainda não pertence ao portal.</h1><p>Volte ao mapa funcional para escolher uma capacidade simulada.</p><Link className="button button--primary" to="/"><Home size={15} /> Voltar ao mapa</Link></section>
 }
 
 function LabHome() {
@@ -131,7 +175,7 @@ function LabHome() {
   const grouped = area === 'Todas' ? areas : [area]
   return <div className="page-stack">
     <section className="hero-panel">
-      <div><span className="eyebrow">CHOQUE UI LAB · MAPA FUNCIONAL</span><h1>O sistema inteiro,<br /><em>simulado com intenção.</em></h1><p>Uma superfície de teste para explorar cada capacidade existente no bot CHOQUE — do recrutamento ao controle operacional, da disciplina à sincronização Discord.</p><div className="hero-actions"><Link className="button button--primary" to="/landing">Abrir referências <ArrowRight size={15} /></Link><Link className="button button--ghost" to="/admin/integration">Ver contrato API <Network size={15} /></Link><span className="quiet-note"><span className="status-dot" /> Sem conexões externas</span></div></div>
+      <div><span className="eyebrow">CHOQUE PORTAL · MAPA FUNCIONAL</span><h1>O sistema inteiro,<br /><em>simulado com intenção.</em></h1><p>Uma superfície isolada para explorar cada capacidade existente no ecossistema CHOQUE — do recrutamento ao controle operacional, da disciplina à sincronização Discord.</p><div className="hero-actions"><Link className="button button--primary" to="/landing">Abrir portal público <ArrowRight size={15} /></Link><Link className="button button--ghost" to="/admin/integration">Ver contrato API <Network size={15} /></Link><span className="quiet-note"><span className="status-dot" /> Sem conexões externas</span></div></div>
       <div className="hero-scan"><span>CAPACIDADES MAPEADAS</span><strong>{functionMap.length.toString().padStart(2, '0')}</strong><small>superfícies de produto</small><div className="scan-lines" /></div>
     </section>
     <section className="lab-toolkit"><div><span className="eyebrow">KIT DE REVISÃO</span><h2>Ferramentas de comparação</h2><p>Use os atalhos nas telas de referência para revisar composição sem tocar em dados externos.</p></div><div className="toolkit-grid"><div><Keyboard size={16} /><strong>Reference Mode</strong><small><kbd>R</kbd> liga/desliga · 25/50/75/100%</small></div><div><Grid3X3 size={16} /><strong>Grid e outlines</strong><small><kbd>G</kbd> grid · <kbd>O</kbd> contornos · <kbd>P</kbd> espaçamento</small></div><div><SquareDashed size={16} /><strong>Estados de interface</strong><small>loading, vazio, erro e acesso restrito em cada módulo</small></div></div></section>
@@ -156,7 +200,7 @@ function MappedModule({ notify, fixedSlug }: { notify?: (message: string) => voi
     if (canonicalRoute !== `/lab/${slug}`) return <Navigate to={canonicalRoute} replace />
   }
   const Icon = iconBySlug[item.slug] ?? CircleDot
-  return <div className="page-stack"><div className="breadcrumb"><Link to="/">UI LAB</Link><ChevronRight size={13} />{item.area}<ChevronRight size={13} />{item.title}</div><section className="module-header"><div className="module-title"><span className="module-icon module-icon--large"><Icon size={24} /></span><div><span className="eyebrow">{item.area.toUpperCase()} · CAPACIDADE MAPEADA</span><h1>{item.title}</h1><p>{item.description}</p></div></div><span className="mock-pill"><span className="status-dot" /> {item.status}</span></section><DomainSurface item={item} notify={notify} /></div>
+  return <div className="page-stack"><div className="breadcrumb"><Link to="/">PORTAL PREVIEW</Link><ChevronRight size={13} />{item.area}<ChevronRight size={13} />{item.title}</div><section className="module-header"><div className="module-title"><span className="module-icon module-icon--large"><Icon size={24} /></span><div><span className="eyebrow">{item.area.toUpperCase()} · CAPACIDADE MAPEADA</span><h1>{item.title}</h1><p>{item.description}</p></div></div><span className="mock-pill"><span className="status-dot" /> {item.status}</span></section><DomainSurface item={item} notify={notify} /></div>
 }
 
 function ReferenceFrame({ children, title, note, notify }: { children: ReactNode; title: string; note: string; notify?: (message: string) => void }) {
@@ -227,48 +271,77 @@ function LandingSubpage({ section, notify }: { section: PublicSection; notify?: 
   return <ReferenceFrame title={labels[section]} note="Superfície pública funcional" notify={notify}><PublicSectionSurface section={section} notify={notify} /></ReferenceFrame>
 }
 
-type RecruitmentForm = { name: string; birth: string; discord: string; email: string; age: boolean; availability: boolean; conduct: boolean; review: boolean }
-
-function RecruitmentReference({ notify }: { notify?: (message: string) => void }) {
+function RecruitmentReference({ notify, flow, setFlow }: { notify?: (message: string) => void; flow: RecruitmentFlow; setFlow: Dispatch<SetStateAction<RecruitmentFlow>> }) {
   const navigate = useNavigate()
-  const [step, setStep] = useState(1)
   const [draft, setDraft] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [form, setForm] = useState<RecruitmentForm>({ name: '', birth: '', discord: '', email: '', age: false, availability: false, conduct: false, review: false })
+  const { form, step, maxStep, evaluationAnswers, evaluationComplete } = flow
   const labels = ['IDENTIFICAÇÃO', 'REQUISITOS', 'AVALIAÇÃO', 'REVISÃO', 'ENVIO']
-  const update = (key: keyof RecruitmentForm, value: string | boolean) => { setForm((current) => ({ ...current, [key]: value })); setErrors((current) => ({ ...current, [key]: '' })) }
-  const validateStep = () => {
+  const update = (key: keyof RecruitmentForm, value: string | boolean) => {
+    setFlow((current) => ({ ...current, submitted: false, form: { ...current.form, [key]: value } }))
+    setErrors((current) => ({ ...current, [key]: '' }))
+    setDraft('idle')
+  }
+  const validateThrough = (throughStep: number) => {
     const next: Record<string, string> = {}
-    if (step === 1) {
+    if (throughStep >= 1) {
       if (!form.name.trim()) next.name = 'Informe seu nome completo.'
       if (!form.birth.trim()) next.birth = 'Informe a data de nascimento.'
       if (!form.discord.trim()) next.discord = 'Informe o Discord ID.'
       if (!form.email.trim() || !form.email.includes('@')) next.email = 'Informe um e-mail válido.'
     }
-    if (step === 2) {
+    if (throughStep >= 2) {
       if (!form.age) next.age = 'Confirme este requisito para continuar.'
       if (!form.availability) next.availability = 'Confirme este requisito para continuar.'
       if (!form.conduct) next.conduct = 'Confirme este requisito para continuar.'
     }
-    if (step === 4 && !form.review) next.review = 'Confirme a revisão dos dados.'
+    if (throughStep >= 3 && !evaluationComplete) next.evaluation = 'Conclua a avaliação antes de continuar.'
+    if (throughStep >= 4 && !form.review) next.review = 'Confirme a revisão dos dados.'
     setErrors(next)
     if (Object.keys(next).length) notify?.('Revise os campos destacados para avançar')
     return !Object.keys(next).length
   }
-  const saveDraft = () => { setDraft('saving'); window.setTimeout(() => { setDraft('saved'); notify?.('Rascunho salvo apenas nesta sessão') }, 300) }
+  const saveDraft = () => {
+    setDraft('saving')
+    window.setTimeout(() => {
+      try {
+        window.sessionStorage.setItem('choque-recruitment-draft', JSON.stringify(flow))
+        setDraft('saved')
+        notify?.('Rascunho salvo nesta sessão do navegador')
+      } catch {
+        setDraft('idle')
+        notify?.('Não foi possível salvar o rascunho nesta sessão')
+      }
+    }, 300)
+  }
+  const goToStep = (target: number) => {
+    if (target > maxStep) { notify?.('Conclua as etapas anteriores para desbloquear esta etapa'); return }
+    if (target > step && !validateThrough(target - 1)) return
+    setFlow((current) => ({ ...current, step: target }))
+    setErrors({})
+  }
   const advance = () => {
-    if (!validateStep()) return
-    if (step < 5) { setStep((current) => current + 1); setDraft('idle'); notify?.(`Etapa ${step + 1} de 5 aberta`) }
-    else { notify?.('Candidatura enviada no mock'); navigate('/recrutamento/enviado') }
+    if (!validateThrough(step)) return
+    if (step < 5) {
+      const nextStep = step + 1
+      setFlow((current) => ({ ...current, step: nextStep, maxStep: Math.max(current.maxStep, nextStep) }))
+      setDraft('idle')
+      notify?.(`Etapa ${nextStep} de 5 aberta`)
+    } else {
+      setFlow((current) => ({ ...current, submitted: true }))
+      window.sessionStorage.removeItem('choque-recruitment-draft')
+      notify?.('Candidatura enviada no mock')
+      navigate('/recrutamento/enviado')
+    }
   }
   const renderStep = () => {
     if (step === 1) return <div className="form-grid"><Field label="Nome Completo" id="candidate-name" value={form.name} placeholder="Digite seu nome completo" error={errors.name} onChange={(value) => update('name', value)} /><Field label="Data de Nascimento" id="candidate-birth" value={form.birth} placeholder="DD / MM / AAAA" error={errors.birth} onChange={(value) => update('birth', value)} /><Field label="Discord ID" id="candidate-discord" value={form.discord} placeholder="Ex: usuario#1234" error={errors.discord} onChange={(value) => update('discord', value)} /><Field label="E-mail" id="candidate-email" value={form.email} placeholder="Digite seu e-mail" type="email" error={errors.email} onChange={(value) => update('email', value)} /></div>
     if (step === 2) return <div className="requirement-list">{[['age', 'Tenho idade mínima para ingressar'], ['availability', 'Tenho disponibilidade para os treinamentos'], ['conduct', 'Comprometo-me com a conduta da corporação']].map(([key, label]) => <label className={`requirement-row ${errors[key] ? 'has-error' : ''}`} key={key}><input type="checkbox" checked={Boolean(form[key as keyof RecruitmentForm])} onChange={(event) => update(key as keyof RecruitmentForm, event.target.checked)} /><span><strong>{label}</strong><small>Critério demonstrativo — será validado pela equipe responsável no sistema real.</small>{errors[key] && <em role="alert">{errors[key]}</em>}</span></label>)}</div>
-    if (step === 3) return <div className="step-callout"><CircleCheck size={25} /><div><strong>Avaliação teórica disponível</strong><p>Responda 30 questões sobre princípios, postura e procedimentos operacionais.</p><Link className="button button--ghost" to="/avaliacao">Abrir avaliação simulada <ArrowRight size={14} /></Link></div></div>
-    if (step === 4) return <div className="review-grid"><div><span>Nome completo</span><strong>{form.name || 'Ainda não informado'}</strong></div><div><span>Discord ID</span><strong>{form.discord || 'Ainda não informado'}</strong></div><div><span>E-mail</span><strong>{form.email || 'Ainda não informado'}</strong></div><div><span>Avaliação</span><strong>30 questões · mock pronto</strong></div><label className={`review-confirm ${errors.review ? 'has-error' : ''}`}><input type="checkbox" checked={form.review} onChange={(event) => update('review', event.target.checked)} /><span>Confirmo que revisei as informações acima.</span></label>{errors.review && <em role="alert">{errors.review}</em>}</div>
-    return <div className="step-callout step-callout--success"><CircleCheck size={25} /><div><strong>Tudo pronto para envio</strong><p>Ao enviar, o laboratório abrirá a tela de candidatura recebida com um ID demonstrativo.</p></div></div>
+    if (step === 3) return <div className={`step-callout ${evaluationComplete ? 'step-callout--success' : ''}`}><CircleCheck size={25} /><div><strong>{evaluationComplete ? 'Avaliação concluída' : 'Avaliação teórica disponível'}</strong><p>{evaluationComplete ? `${Object.keys(evaluationAnswers).length} respostas registradas nesta sessão. Você já pode seguir para a revisão.` : 'Responda 30 questões sobre princípios, postura e procedimentos operacionais.'}</p><Link className="button button--ghost" to="/recrutamento/avaliacao">{evaluationComplete ? 'Revisar respostas' : 'Abrir avaliação simulada'} <ArrowRight size={14} /></Link>{errors.evaluation && <em role="alert">{errors.evaluation}</em>}</div></div>
+    if (step === 4) return <div className="review-grid"><div><span>Nome completo</span><strong>{form.name || 'Ainda não informado'}</strong></div><div><span>Discord ID</span><strong>{form.discord || 'Ainda não informado'}</strong></div><div><span>E-mail</span><strong>{form.email || 'Ainda não informado'}</strong></div><div><span>Avaliação</span><strong>{evaluationComplete ? `${Object.keys(evaluationAnswers).length} questões · concluída` : 'Pendente'}</strong></div><label className={`review-confirm ${errors.review ? 'has-error' : ''}`}><input type="checkbox" checked={form.review} onChange={(event) => update('review', event.target.checked)} /><span>Confirmo que revisei as informações acima.</span></label>{errors.review && <em role="alert">{errors.review}</em>}</div>
+    return <div className="step-callout step-callout--success"><CircleCheck size={25} /><div><strong>Tudo pronto para envio</strong><p>Ao enviar, o portal abrirá a tela de candidatura recebida com um ID demonstrativo.</p></div></div>
   }
-  return <ReferenceFrame title="Processo de recrutamento" note="Imagem 2 · identificação" notify={notify}><div className="recruitment-reference"><aside className="recruitment-visual"><img src="/references/hero-operators.png" alt="Operador da CHOQUE" /><Link className="button button--ghost" to="/landing">SAIR DO PROCESSO</Link></aside><section className="recruitment-content"><Brand /><h1>PROCESSO DE RECRUTAMENTO</h1><div className="stepper" aria-label="Etapas do processo">{labels.map((label, index) => <button type="button" key={label} className={step === index + 1 ? 'current' : step > index + 1 ? 'done' : ''} aria-current={step === index + 1 ? 'step' : undefined} onClick={() => { setStep(index + 1); setErrors({}) }}><span>{index + 1}</span><small>{label}</small></button>)}</div><form className="form-panel" noValidate onSubmit={(event) => { event.preventDefault(); advance() }}><div className="form-panel-heading"><div><span className="eyebrow">ETAPA {step} DE 5</span><h2>{labels[step - 1]}</h2><p>{step === 1 ? 'Preencha seus dados corretamente.' : step === 2 ? 'Confirme os requisitos básicos para seguir.' : step === 3 ? 'Conclua a avaliação antes da revisão.' : step === 4 ? 'Confira as informações antes do envio.' : 'Revise o resumo e finalize sua candidatura.'}</p></div><span className={`draft-status draft-status--${draft}`} aria-live="polite">{draft === 'saving' ? 'Salvando…' : draft === 'saved' ? 'Rascunho salvo' : 'Rascunho local'}</span></div>{renderStep()}<div className="form-actions"><button type="button" className="button button--ghost" onClick={saveDraft}><FileClock size={14} /> SALVAR RASCUNHO</button><div><button type="button" className="button button--ghost" disabled={step === 1} onClick={() => { setStep((current) => current - 1); setErrors({}) }}><ChevronLeft size={14} /> ANTERIOR</button><button type="submit" className="button button--primary">{step < 5 ? 'PRÓXIMA ETAPA' : 'ENVIAR CANDIDATURA'} <ArrowRight size={15} /></button></div></div></form></section></div></ReferenceFrame>
+  return <ReferenceFrame title="Processo de recrutamento" note="Imagem 2 · identificação" notify={notify}><div className="recruitment-reference"><aside className="recruitment-visual"><img src="/references/hero-operators.png" alt="Operador da CHOQUE" /><Link className="button button--ghost" to="/landing">SAIR DO PROCESSO</Link></aside><section className="recruitment-content"><Brand /><h1>PROCESSO DE RECRUTAMENTO</h1><div className="stepper" aria-label="Etapas do processo">{labels.map((label, index) => { const target = index + 1; const locked = target > maxStep; return <button type="button" key={label} className={`${step === target ? 'current' : step > target ? 'done' : ''} ${locked ? 'locked' : ''}`} aria-current={step === target ? 'step' : undefined} disabled={locked} title={locked ? 'Conclua as etapas anteriores' : `Abrir ${label.toLowerCase()}`} onClick={() => goToStep(target)}><span>{target}</span><small>{label}</small></button> })}</div><form className="form-panel" noValidate onSubmit={(event) => { event.preventDefault(); advance() }}><div className="form-panel-heading"><div><span className="eyebrow">ETAPA {step} DE 5</span><h2>{labels[step - 1]}</h2><p>{step === 1 ? 'Preencha seus dados corretamente.' : step === 2 ? 'Confirme os requisitos básicos para seguir.' : step === 3 ? 'Conclua a avaliação antes da revisão.' : step === 4 ? 'Confira as informações antes do envio.' : 'Revise o resumo e finalize sua candidatura.'}</p></div><span className={`draft-status draft-status--${draft}`} aria-live="polite">{draft === 'saving' ? 'Salvando…' : draft === 'saved' ? 'Rascunho salvo' : 'Rascunho local'}</span></div>{renderStep()}<div className="form-actions"><button type="button" className="button button--ghost" onClick={saveDraft}><FileClock size={14} /> SALVAR RASCUNHO</button><div><button type="button" className="button button--ghost" disabled={step === 1} onClick={() => { setFlow((current) => ({ ...current, step: current.step - 1 })); setErrors({}) }}><ChevronLeft size={14} /> ANTERIOR</button><button type="submit" className="button button--primary">{step < 5 ? 'PRÓXIMA ETAPA' : 'ENVIAR CANDIDATURA'} <ArrowRight size={15} /></button></div></div></form></section></div></ReferenceFrame>
 }
 
 function Field({ label, id, value, placeholder, type = 'text', error, onChange }: { label: string; id: string; value: string; placeholder: string; type?: string; error?: string; onChange: (value: string) => void }) {
@@ -309,18 +382,30 @@ const evaluationQuestions = [
   { number: 30, text: 'Qual síntese representa uma atuação pronta para a CHOQUE?', answers: ['Disciplina, comunicação, respeito aos protocolos e responsabilidade.', 'Velocidade acima de qualquer procedimento.', 'Autonomia sem prestação de contas.', 'Aparência institucional sem registro das ações.'] },
 ]
 
-function EvaluationReference({ notify }: { notify?: (message: string) => void }) {
+function EvaluationReference({ notify, flow, setFlow, returnToRecruitment = false }: { notify?: (message: string) => void; flow: RecruitmentFlow; setFlow: Dispatch<SetStateAction<RecruitmentFlow>>; returnToRecruitment?: boolean }) {
   const navigate = useNavigate()
   const [questionIndex, setQuestionIndex] = useState(() => evaluationQuestions.findIndex((item) => item.number === 12))
-  const [selectedByQuestion, setSelectedByQuestion] = useState<Record<number, string>>({ 12: 'D' })
   const [panel, setPanel] = useState<'none' | 'notifications' | 'settings'>('none')
   const question = evaluationQuestions[questionIndex]
-  const selected = selectedByQuestion[question.number]
+  const selected = flow.evaluationAnswers[question.number]
   const progress = Math.round((question.number / 30) * 100)
-  const choose = (letter: string) => setSelectedByQuestion((current) => ({ ...current, [question.number]: letter }))
+  const choose = (letter: string) => setFlow((current) => ({ ...current, evaluationComplete: false, evaluationAnswers: { ...current.evaluationAnswers, [question.number]: letter } }))
   const previous = () => { if (questionIndex > 0) setQuestionIndex((current) => current - 1); else notify?.('Você já está na primeira questão do mock') }
-  const next = () => { if (!selected) { notify?.('Selecione uma alternativa antes de continuar'); return }; if (questionIndex < evaluationQuestions.length - 1) { notify?.(`Resposta ${selected} confirmada no mock`); setQuestionIndex((current) => current + 1) } else { notify?.(`Resposta ${selected} confirmada · avaliação concluída no mock`); navigate('/recrutamento/enviado') } }
-  return <ReferenceFrame title="Avaliação" note="Imagem 1 · questão 12/30" notify={notify}><div className="evaluation-reference"><div className="evaluation-top"><Brand /><div className="evaluation-icons"><button className="icon-button" aria-label="Notificações" aria-pressed={panel === 'notifications'} onClick={() => setPanel(panel === 'notifications' ? 'none' : 'notifications')}><Bell size={18} /><span className="notification-badge">2</span></button><button className="icon-button" aria-label="Configurações" aria-pressed={panel === 'settings'} onClick={() => setPanel(panel === 'settings' ? 'none' : 'settings')}><Settings size={18} /></button><button className="icon-button" aria-label="Encerrar sessão" onClick={() => navigate('/landing')}><LockKeyhole size={18} /></button>{panel !== 'none' && <div className="evaluation-popover" role="status">{panel === 'notifications' ? '2 avisos locais para revisar.' : 'Preferências de demonstração disponíveis no menu central.'}</div>}</div></div><div className="progress-line"><strong>{question.number} <span>/ 30</span></strong><div aria-label={`${progress}% concluído`}><i style={{ width: `${progress}%` }} /></div><span>{progress}%</span></div><div className="evaluation-columns"><section className="question-panel"><h1><span>{question.number}.</span> {question.text}</h1><div className="answers">{question.answers.map((text, index) => { const letter = String.fromCharCode(65 + index); return <button type="button" key={letter} className={selected === letter ? 'answer selected' : 'answer'} aria-pressed={selected === letter} onClick={() => choose(letter)}><b>{letter}</b><span>{text}</span>{selected === letter && <Check size={18} />}</button> })}</div></section><aside className="info-panel"><h2><CircleDot size={17} /> INFORMAÇÃO</h2><p>Leia a situação com atenção e escolha a alternativa mais adequada de acordo com os princípios da CHOQUE.</p><div className="info-nav"><span>NAVEGAÇÃO</span><div><button type="button" className="button button--ghost" onClick={previous}><ChevronLeft size={14} /> Anterior</button><button type="button" className="button button--primary" onClick={next}>Próxima <ChevronRight size={14} /></button></div></div></aside></div><button type="button" className="exit-link" onClick={() => navigate('/landing')}>↪ &nbsp; SAIR DA SIMULAÇÃO</button></div></ReferenceFrame>
+  const next = () => {
+    if (!selected) { notify?.('Selecione uma alternativa antes de continuar'); return }
+    if (questionIndex < evaluationQuestions.length - 1) {
+      notify?.(`Resposta ${selected} confirmada no mock`)
+      setQuestionIndex((current) => current + 1)
+      return
+    }
+    setFlow((current) => {
+      const canReturnToReview = returnToRecruitment && current.maxStep >= 3
+      return { ...current, evaluationComplete: true, step: canReturnToReview ? 4 : current.step, maxStep: canReturnToReview ? Math.max(current.maxStep, 4) : current.maxStep }
+    })
+    notify?.(`Resposta ${selected} confirmada · avaliação concluída no mock`)
+    navigate(returnToRecruitment ? '/recrutamento' : '/recrutamento/enviado')
+  }
+  return <ReferenceFrame title="Avaliação" note="Imagem 1 · questão 12/30" notify={notify}><div className="evaluation-reference"><div className="evaluation-top"><Brand /><div className="evaluation-icons"><button className="icon-button" aria-label="Notificações" aria-pressed={panel === 'notifications'} onClick={() => setPanel(panel === 'notifications' ? 'none' : 'notifications')}><Bell size={18} /><span className="notification-badge">2</span></button><button className="icon-button" aria-label="Configurações" aria-pressed={panel === 'settings'} onClick={() => setPanel(panel === 'settings' ? 'none' : 'settings')}><Settings size={18} /></button><button className="icon-button" aria-label="Encerrar sessão" onClick={() => navigate('/landing')}><LockKeyhole size={18} /></button>{panel !== 'none' && <div className="evaluation-popover" role="status">{panel === 'notifications' ? '2 avisos locais para revisar.' : 'Preferências de demonstração disponíveis no menu central.'}</div>}</div></div><div className="progress-line"><strong>{question.number} <span>/ 30</span></strong><div aria-label={`${progress}% concluído`}><i style={{ width: `${progress}%` }} /></div><span>{progress}%</span></div><div className="evaluation-columns"><section className="question-panel"><h1><span>{question.number}.</span> {question.text}</h1><div className="answers">{question.answers.map((text, index) => { const letter = String.fromCharCode(65 + index); return <button type="button" key={letter} className={selected === letter ? 'answer selected' : 'answer'} aria-pressed={selected === letter} onClick={() => choose(letter)}><b>{letter}</b><span>{text}</span>{selected === letter && <Check size={18} />}</button> })}</div></section><aside className="info-panel"><h2><CircleDot size={17} /> INFORMAÇÃO</h2><p>Leia a situação com atenção e escolha a alternativa mais adequada de acordo com os princípios da CHOQUE.</p><div className="info-nav"><span>NAVEGAÇÃO</span><div><button type="button" className="button button--ghost" onClick={previous}><ChevronLeft size={14} /> Anterior</button><button type="button" className="button button--primary" onClick={next}>{questionIndex === evaluationQuestions.length - 1 ? 'Concluir' : 'Próxima'} <ChevronRight size={14} /></button></div></div></aside></div><button type="button" className="exit-link" onClick={() => navigate('/landing')}>↪ &nbsp; SAIR DA SIMULAÇÃO</button></div></ReferenceFrame>
 }
 
 function ApplicationReference({ notify }: { notify?: (message: string) => void }) {

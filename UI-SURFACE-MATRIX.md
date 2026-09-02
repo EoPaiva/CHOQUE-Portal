@@ -1,15 +1,29 @@
-# CHOQUE UI Lab — matriz de superfícies
+# CHOQUE Portal — matriz de superfícies
 
-Auditoria arquitetural **somente leitura** realizada em 31/08/2026 sobre o
-checkout do UI Lab, no commit `da400c8`. Este documento propõe a superfície visual
-mais adequada para cada slug, para que a navegação comunique o trabalho que será
-feito em cada módulo. Nenhum código de execução foi alterado nesta auditoria.
+Este documento preserva o diagnóstico arquitetural de 31/08/2026 como histórico
+de decisão e registra o estado implementado do portal isolado em 01/09/2026.
 
-> **Situação atual:** esta matriz preserva o diagnóstico do checkpoint como linha
-> de base. A implementação posterior expandiu o mapa para 46 superfícies e aplicou
-> os arquétipos recomendados por meio de `DomainSurface` e `PublicSectionSurface`.
+> **Estado implementado:** `functionMap` possui 46 slugs únicos. Oito usam rotas
+> canônicas e 38 usam `/lab/:slug`; todos chegam a uma superfície funcional.
+> `DomainSurface` distribui os módulos entre composições próprias de operação,
+> efetivo, cursos, filas, disciplina, finanças, auditoria, relatórios, integridade,
+> sistema, acesso e recrutamento. Nenhum slug atual alcança `MockWorkspace`.
 
-## 1. Resultado executivo
+| Cobertura atual | Quantidade | Observação |
+|---|---:|---|
+| Superfícies com contrato direto | 32 | Ligadas ao inventário tipado de rotas |
+| Superfícies compostas | 10 | Reutilizam contratos existentes com contexto próprio |
+| Pontes deliberadamente pendentes | 4 | Financeiro, medalhas, unidades especiais e backups |
+| Total de capacidades navegáveis | 46 | Todas possuem rota e identidade funcional |
+
+As quatro pontes pendentes continuam visuais e mockadas. Elas não devem receber
+integração HTTP até existir contrato, staging seguro e revisão humana. O adapter
+de produção permanece bloqueado e o transporte de staging aceita somente `GET`.
+
+## 1. Diagnóstico de origem (histórico, já superado)
+
+Os itens abaixo descrevem o commit histórico `da400c8`, antes da especialização
+das 46 superfícies. Eles não representam o comportamento atual.
 
 - `src/data/functionMap.ts:15-52` registra 37 slugs, mas o contrato só descreve
   domínio, texto, ações e estado. Não há `surfaceKind`, rota, fixture ou política
@@ -162,7 +176,11 @@ manter a navegação compartilhada, mas variar a composição central:
 | `/contato` | cartões de canais + ticket `detail drawer` | O destino “Central de atendimento” hoje navega direto para o módulo genérico. |
 | `/login` | `access gate` + seletor de `profile` | É o destino de `access`, mas ainda usa a mesma composição editorial. |
 
-## 5. Arquitetura alvo (proposta, sem implementação nesta auditoria)
+## 5. Arquitetura alvo do diagnóstico
+
+A arquitetura abaixo foi a base da implementação atual. Registro tipado,
+superfícies especializadas, drawers, estados de interface e rotas distintas já
+existem no protótipo; os trechos permanecem como critérios para regressão.
 
 ### 5.1 Registro tipado de superfície
 
@@ -213,7 +231,7 @@ declarar sua assinatura visual e seu fixture.
 | Table | colunas do domínio, ordenação/filtro, paginação e seleção | `Identificador/Descrição/Contexto/Estado` para tudo |
 | Detail drawer | seleção persistente, fatos, histórico e ações no contexto | `MockDialog` central para qualquer clique |
 
-### 5.4 Ordem de execução sugerida
+### 5.4 Ordem de execução registrada no diagnóstico
 
 1. **P0 — roteamento e fundação:** separar `/admin` (dashboard operacional) de
    `/admin/analytics`; criar registro tipado; implementar `DetailDrawer`; dar
@@ -229,7 +247,7 @@ declarar sua assinatura visual e seu fixture.
 4. **P2 — refinamento:** revisão final de `evaluation`, `application` e estados
    de `recruitment`; alinhar detalhes de referência e responsividade.
 
-### 5.5 Gatilhos de aceitação para uma futura implementação
+### 5.5 Gatilhos de aceitação contínua
 
 - Cada slug resolve para um `surfaceKind` verificável no DOM (por exemplo,
   `data-surface="kanban"`), e nenhum slug de fila renderiza o corpo padrão de
@@ -245,10 +263,10 @@ declarar sua assinatura visual e seu fixture.
 - Estados locais continuam explícitos e nenhuma superfície introduz API, OAuth,
   Discord, banco ou persistência, conforme `DESIGN.md` e `UX-CONTRACT.md`.
 
-## 6. Limites da auditoria
+## 6. Limites e fronteira atual
 
-O documento foi produzido por inspeção estática dos arquivos do UI Lab e dos
-metadados já presentes em `functionMap`. Não foi feita alteração de React/CSS,
-nem integração com o checkout real; as palavras “precisa” e as prioridades acima
-significam necessidade de representação visual para a simulação, não uma decisão
-de produto ou autorização para implementar regras do sistema real.
+O diagnóstico original foi produzido por inspeção estática do antigo UI Lab. A
+atualização de estado foi conferida contra `functionMap`, `App`, `DomainSurface`,
+os contratos tipados e os testes E2E. Ainda não existe autorização para integrar
+regras, credenciais, banco, Discord ou escrita do sistema real; toda operação
+visível permanece local até a aprovação explícita de uma fase de staging.

@@ -11,7 +11,7 @@ export type FunctionEntry = {
   status: 'Pronto para simulação' | 'Mapeado' | 'Somente sistema'
 }
 
-/** Mapa de capacidades reais do bot para superfícies de teste do UI Lab. */
+/** Mapa de capacidades do ecossistema CHOQUE para superfícies isoladas do portal. */
 export const functionMap: FunctionEntry[] = [
   { slug: 'landing', area: 'Público', title: 'Landing / Recrutamento público', description: 'Apresentação da CHOQUE e entrada na candidatura.', sourceModules: ['web/src/app/candidatura-oficial', 'choque/recruitment.py'], actions: ['Iniciar candidatura', 'Ver requisitos', 'Entrar'], simulatedState: 'Hero, CTA e estatísticas mockadas', status: 'Pronto para simulação' },
   { slug: 'recruitment', area: 'Público', title: 'Processo de recrutamento', description: 'Identificação, requisitos, avaliação, revisão e envio.', sourceModules: ['choque/recruitment.py', 'choque/recruitment_analysis.py', 'web/src/app/recrutamento'], actions: ['Preencher formulário', 'Salvar rascunho', 'Avançar etapa', 'Enviar candidatura'], simulatedState: 'Candidato CHQ-2026-00142 em análise', status: 'Pronto para simulação' },
